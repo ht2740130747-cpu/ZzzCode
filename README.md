@@ -49,3 +49,5 @@ rm "$HOME/Library/LaunchAgents/local.codex.thread-scheduler.plist"
 ```
 
 不再需要记录时，可手动删除 `~/Library/Application Support/Codex Scheduler/`。卸载不撤销已经开始的任务。
+## 首次打开权限
+如果从 GitHub 下载或克隆后无法双击打开启动脚本，请先在项目目录中运行 `chmod +x 打开CWT.command`，然后再双击启动。也可以在终端运行 `bash 打开CWT.command`。

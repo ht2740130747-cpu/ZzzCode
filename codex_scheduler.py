@@ -149,9 +149,9 @@ def worker():
 def gui():
     import tkinter as tk
     from tkinter import ttk, messagebox
-    root=tk.Tk(); root.title('Codex 定时续接'); root.geometry('900x720')
+    root=tk.Tk(); root.title('ZzzCode 定时续接'); root.geometry('900x720')
     main=ttk.Frame(root,padding=16); main.pack(fill='both',expand=True)
-    ttk.Label(main,text='Codex 定时续接',font=('',20,'bold')).pack(anchor='w')
+    ttk.Label(main,text='ZzzCode 定时续接',font=('',20,'bold')).pack(anchor='w')
     ttk.Label(main,text='无需消耗额度即可保存任务。请选择本机对话；电脑需保持开机、登录并联网。').pack(anchor='w',pady=(3,12))
     row=ttk.Frame(main); row.pack(fill='x'); ttk.Label(row,text='项目 / 对话').pack(side='left')
     sel=ttk.Combobox(row,state='readonly'); sel.pack(side='left',fill='x',expand=True,padx=8)
@@ -220,6 +220,156 @@ def gui():
     bar=ttk.Frame(main); bar.pack(fill='x'); ttk.Button(bar,text='创建定时任务',command=create).pack(side='left'); ttk.Button(bar,text='取消所选任务',command=cancel).pack(side='left',padx=8); ttk.Button(bar,text='查看日志',command=openlog).pack(side='left'); ttk.Button(bar,text='载入原指令',command=reload_task).pack(side='left',padx=8); ttk.Button(bar,text='刷新状态',command=refresh_tasks).pack(side='right')
     refresh_tasks(); root.after(100,refresh_threads); root.mainloop()
 
+def mac_gui():
+    import tkinter as tk
+    from tkinter import ttk, messagebox
+    root=tk.Tk()
+    root.title('ZzzCode · 定时续接')
+    root.geometry('940x760')
+    root.minsize(760, 640)
+    root.attributes('-alpha', 0.97)
+
+    palettes = {
+        # background, card, text, secondary, action, tint, border, selection, hover, signature
+        '浅粉': ('#faf1f4','#fffbfc','#45343e','#795c69','#a74969','#f6e4eb','#e9d3dc','#efcfdd','#903b59','#ac929e'),
+        '浅蓝': ('#eef5fb','#fafcff','#283e53','#526b81','#386a99','#dfedf9','#cbdfee','#c6dff5','#285780','#899faf'),
+        '浅灰': ('#f1f2f4','#fcfcfd','#30343c','#606674','#555f70','#e6e9ee','#d7dbe1','#d3dae5','#404958','#969ba6'),
+    }
+    preference = DATA / 'theme.txt'
+    try:
+        initial = preference.read_text(encoding='utf-8').strip()
+    except (OSError, UnicodeError):
+        initial = ''
+    theme = tk.StringVar(root, initial if initial in palettes else '浅粉')
+    style=ttk.Style(root)
+    style.theme_use('clam')
+
+    def apply_theme(event=None):
+        bg, card, ink, muted, accent, soft, edge, selected, deep, signature = palettes[theme.get()]
+        root.configure(background=bg)
+        style.configure('.', font=('PingFang SC', 12), foreground=ink, background=bg)
+        style.configure('TFrame', background=bg)
+        style.configure('TLabel', background=bg, foreground=ink)
+        style.configure('Card.TFrame', background=card)
+        style.configure('Card.TLabel', background=card, foreground=ink)
+        style.configure('CardMuted.TLabel', background=card, foreground=muted, font=('PingFang SC', 11))
+        style.configure('Section.TLabel', background=card, foreground=ink, font=('PingFang SC', 13, 'bold'))
+        style.configure('Title.TLabel', foreground=ink, font=('PingFang SC', 24, 'bold'))
+        style.configure('Muted.TLabel', foreground=muted, font=('PingFang SC', 11))
+        style.configure('TButton', background=soft, foreground=muted, borderwidth=0, padding=(12, 8), font=('PingFang SC', 11))
+        style.map('TButton', background=[('active', selected), ('pressed', selected)])
+        style.configure('Primary.TButton', background=accent, foreground='#ffffff', borderwidth=0, padding=(17, 9), font=('PingFang SC', 12, 'bold'))
+        style.map('Primary.TButton', background=[('active', deep), ('pressed', deep)], foreground=[('disabled', soft)])
+        style.configure('TEntry', fieldbackground='#ffffff', foreground=ink, bordercolor=edge, lightcolor=edge, darkcolor=edge, padding=6)
+        style.configure('TCombobox', fieldbackground='#ffffff', foreground=ink, bordercolor=edge, lightcolor=edge, darkcolor=edge, arrowcolor=accent, padding=6)
+        style.map('TCombobox', fieldbackground=[('readonly', '#ffffff')], foreground=[('readonly', ink)], selectbackground=[('readonly', '#ffffff')], selectforeground=[('readonly', ink)])
+        style.configure('Treeview', background=card, fieldbackground=card, foreground=ink, rowheight=32, borderwidth=0, font=('PingFang SC', 11))
+        style.configure('Treeview.Heading', background=soft, foreground=muted, borderwidth=0, relief='flat', padding=(8, 8), font=('PingFang SC', 11, 'bold'))
+        style.map('Treeview', background=[('selected', selected)], foreground=[('selected', ink)])
+        style.map('Treeview.Heading', background=[('active', selected)])
+
+        style.configure('Signature.TLabel', foreground=signature, font=('Helvetica Neue', 10))
+        style.configure('Subtitle.TLabel', foreground=muted, font=('PingFang SC', 16))
+        prompt.configure(foreground=ink, insertbackground=ink, highlightbackground=edge,
+                         highlightcolor=accent, selectbackground=selected, selectforeground=ink)
+        if event is not None:
+            try:
+                DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
+                preference.write_text(theme.get(), encoding='utf-8')
+            except OSError as exc:
+                messagebox.showwarning('主题仅本次生效', str(exc))
+
+    main=ttk.Frame(root,padding=(28, 22, 28, 22)); main.pack(fill='both',expand=True)
+    header=ttk.Frame(main); header.pack(fill='x',pady=(0, 17))
+    ttk.Label(header,text='ZzzCode',style='Title.TLabel').pack(side='left')
+    ttk.Label(header,text='  定时续接',style='Subtitle.TLabel').pack(side='left',anchor='s',pady=(0, 3))
+    picker=ttk.Combobox(header, state='readonly', width=6, values=tuple(palettes), textvariable=theme)
+    picker.pack(side='right')
+    picker.bind('<<ComboboxSelected>>', apply_theme)
+    ttk.Label(header,text='主题',style='Muted.TLabel').pack(side='right',padx=10)
+    ttk.Label(main,text='我先睡了，剩下的交给你。',style='Muted.TLabel').pack(anchor='w',pady=(0, 14))
+    form=ttk.Frame(main,style='Card.TFrame',padding=(20, 17, 20, 16)); form.pack(fill='x')
+    ttk.Label(form,text='新建任务',style='Section.TLabel').pack(anchor='w',pady=(0, 12))
+    row=ttk.Frame(form,style='Card.TFrame'); row.pack(fill='x')
+    ttk.Label(row,text='项目 / 对话',style='Card.TLabel',width=10).pack(side='left')
+    sel=ttk.Combobox(row,state='readonly'); sel.pack(side='left',fill='x',expand=True,padx=(4, 10))
+    items=[]
+    def refresh_threads():
+        nonlocal items
+        try:
+            items=threads(); sel['values']=[(x.get('cwd','')+'  /  '+(x.get('name') or x.get('preview') or x['id'])[:80]) for x in items]
+            if items: sel.current(0)
+            else: messagebox.showinfo('没有找到对话','没有找到可恢复的本机 Codex 对话。')
+        except Exception as e: messagebox.showerror('读取对话失败',str(e))
+    ttk.Button(row,text='刷新对话',command=refresh_threads).pack(side='left')
+    row2=ttk.Frame(form,style='Card.TFrame'); row2.pack(fill='x',pady=(12, 12))
+    ttk.Label(row2,text='执行时间',style='Card.TLabel',width=10).pack(side='left')
+    when=ttk.Entry(row2,width=24); when.pack(side='left',padx=(4, 10)); when.insert(0,(dt.datetime.now()+dt.timedelta(hours=1)).strftime('%Y-%m-%d %H:%M'))
+    ttk.Label(row2,text='本机时间 · 年-月-日 时:分',style='CardMuted.TLabel').pack(side='left')
+    ttk.Label(form,text='要发送的指令',style='Card.TLabel').pack(anchor='w',pady=(0, 6))
+    prompt=tk.Text(form,height=4,wrap='word',font=('PingFang SC', 12),background='#ffffff',relief='flat',highlightthickness=1,padx=10,pady=8)
+    prompt.pack(fill='x',pady=(0, 10))
+    ttk.Label(form,text='后台可修改项目文件，命令无需逐次审批。',style='CardMuted.TLabel').pack(anchor='w')
+    tasks=ttk.Frame(main,style='Card.TFrame',padding=(20, 16, 20, 12)); tasks.pack(fill='both',expand=True,pady=(16, 12))
+    task_heading=ttk.Frame(tasks,style='Card.TFrame'); task_heading.pack(fill='x',pady=(0, 10))
+    ttk.Label(task_heading,text='任务记录',style='Section.TLabel').pack(side='left')
+    ttk.Label(task_heading,text='查看状态与执行结果',style='CardMuted.TLabel').pack(side='right')
+    columns=('when','thread','status','details'); table=ttk.Treeview(tasks,columns=columns,show='headings',height=7)
+    for col,label,width in [('when','时间',145),('thread','对话',190),('status','状态',100),('details','详情',370)]: table.heading(col,text=label); table.column(col,width=width)
+    table.pack(fill='both',expand=True)
+    def refresh_tasks():
+        table.delete(*table.get_children())
+        with db() as con:
+            for id,title,t,status,details in con.execute('SELECT id,title,run_at,status,details FROM tasks ORDER BY created_at DESC'):
+                table.insert('','end',iid=id,values=(dt.datetime.fromtimestamp(t).strftime('%Y-%m-%d %H:%M'),title,{'等待中':'等待中 · 先去休息','执行中':'执行中 · 正在忙','已完成':'已完成 · 早安','失败或未完成':'未完成 · 出了点状况'}.get(status,status),details or ''))
+    def create():
+        try:
+            i=sel.current()
+            if i<0: raise ValueError('请选择对话')
+            t=dt.datetime.strptime(when.get().strip(),'%Y-%m-%d %H:%M').timestamp()
+            if t<=time.time(): raise ValueError('执行时间必须在未来')
+            content=prompt.get('1.0','end-1c').strip()
+            if not content: raise ValueError('请输入指令')
+            x=items[i]; title=x.get('name') or x.get('preview') or x['id']
+            install()
+            with db() as con: con.execute('INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?,?)',(str(uuid.uuid4()),x['id'],title[:200],x['cwd'],t,content,'等待中','',time.time()))
+            prompt.delete('1.0','end'); refresh_tasks(); messagebox.showinfo('已安排','任务已保存，后台调度器已启动。请保持电脑开机、登录并联网。')
+        except Exception as e: messagebox.showerror('无法创建任务',str(e))
+    def cancel():
+        selected=table.selection()
+        if not selected: return
+        with db() as con:
+            cur=con.execute("UPDATE tasks SET status='已取消' WHERE id=? AND status='等待中'",(selected[0],))
+            if not cur.rowcount: messagebox.showinfo('无法取消','只能取消等待中的任务；执行中的任务需到 Codex 中处理。')
+        refresh_tasks()
+    def reload_task():
+        selected=table.selection()
+        if not selected: return
+        with db() as con:
+            row=con.execute('SELECT thread_id,prompt FROM tasks WHERE id=?',(selected[0],)).fetchone()
+        if not row: return
+        for i,item in enumerate(items):
+            if item['id']==row[0]: sel.current(i); break
+        else:
+            messagebox.showerror('找不到对话','请先刷新对话列表，再重试。'); return
+        prompt.delete('1.0','end'); prompt.insert('1.0',row[1])
+        when.delete(0,'end'); when.insert(0,(dt.datetime.now()+dt.timedelta(minutes=5)).strftime('%Y-%m-%d %H:%M'))
+        messagebox.showinfo('已载入','已载入原指令，请检查时间后点击创建定时任务。')
+    def openlog():
+        selected=table.selection()
+        if selected:
+            path=DATA/(selected[0]+'.log')
+            if path.exists(): subprocess.run(['open','-t',str(path)])
+            else: messagebox.showinfo('日志','该任务尚无日志。')
+    bar=ttk.Frame(main); bar.pack(fill='x'); ttk.Button(bar,text='安排好，睡觉去',command=create,style='Primary.TButton').pack(side='left'); ttk.Button(bar,text='取消所选任务',command=cancel).pack(side='left',padx=8); ttk.Button(bar,text='查看日志',command=openlog).pack(side='left'); ttk.Button(bar,text='载入原指令',command=reload_task).pack(side='left',padx=8); ttk.Button(bar,text='刷新状态',command=refresh_tasks).pack(side='right')
+    footer=ttk.Frame(main)
+    footer.pack(fill='x',pady=(10, 0))
+    ttk.Label(footer,text='from  Z O E Y T 1 N G',style='Signature.TLabel').pack(side='right')
+    ttk.Label(footer,text='请保持电脑开机、登录、联网并避免休眠。',style='Muted.TLabel').pack(side='left')
+    apply_theme()
+    refresh_tasks(); root.after(100,refresh_threads); root.mainloop()
+
+
 if __name__=='__main__':
     if '--worker' in sys.argv: worker()
-    else: gui()
+    else: gui() if IS_WINDOWS else mac_gui()

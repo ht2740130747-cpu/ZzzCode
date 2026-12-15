@@ -231,9 +231,9 @@ def mac_gui():
 
     palettes = {
         # background, card, text, secondary, action, tint, border, selection, hover, signature
-        '浅粉': ('#faf1f4','#fffbfc','#45343e','#795c69','#a74969','#f6e4eb','#e9d3dc','#efcfdd','#903b59','#ac929e'),
-        '浅蓝': ('#eef5fb','#fafcff','#283e53','#526b81','#386a99','#dfedf9','#cbdfee','#c6dff5','#285780','#899faf'),
-        '浅灰': ('#f1f2f4','#fcfcfd','#30343c','#606674','#555f70','#e6e9ee','#d7dbe1','#d3dae5','#404958','#969ba6'),
+        '浅粉': ('#faf1f4','#fffbfc','#45343e','#795c69','#a74969','#f6e4eb','#e9d3dc','#efcfdd','#903b59','#a9637a'),
+        '浅蓝': ('#eef5fb','#fafcff','#283e53','#526b81','#386a99','#dfedf9','#cbdfee','#c6dff5','#285780','#587b9c'),
+        '浅灰': ('#f1f2f4','#fcfcfd','#30343c','#606674','#555f70','#e6e9ee','#d7dbe1','#d3dae5','#404958','#737b87'),
     }
     preference = DATA / 'theme.txt'
     try:
@@ -364,7 +364,7 @@ def mac_gui():
     bar=ttk.Frame(main); bar.pack(fill='x'); ttk.Button(bar,text='安排好，睡觉去',command=create,style='Primary.TButton').pack(side='left'); ttk.Button(bar,text='取消所选任务',command=cancel).pack(side='left',padx=8); ttk.Button(bar,text='查看日志',command=openlog).pack(side='left'); ttk.Button(bar,text='载入原指令',command=reload_task).pack(side='left',padx=8); ttk.Button(bar,text='刷新状态',command=refresh_tasks).pack(side='right')
     footer=ttk.Frame(main)
     footer.pack(fill='x',pady=(10, 0))
-    ttk.Label(footer,text='from  Z O E Y T 1 N G',style='Signature.TLabel').pack(side='right')
+    ttk.Label(footer,text='开源  ·  github.com/ht2740130747-cpu/ZzzCode  ·  Zoeyt1ng',style='Signature.TLabel').pack(side='right')
     ttk.Label(footer,text='请保持电脑开机、登录、联网并避免休眠。',style='Muted.TLabel').pack(side='left')
     apply_theme()
     refresh_tasks(); root.after(100,refresh_threads); root.mainloop()

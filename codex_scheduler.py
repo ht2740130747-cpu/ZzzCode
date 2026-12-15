@@ -1,13 +1,59 @@
 #!/usr/bin/env python3
-import datetime as dt, json, os, pathlib, plistlib, shutil, sqlite3, subprocess, sys, tempfile, time, uuid
+import datetime as dt, json, os, pathlib, plistlib, shutil, sqlite3, subprocess, sys, tempfile, time, uuid, xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent
-DATA = pathlib.Path.home() / 'Library/Application Support/Codex Scheduler'
+IS_WINDOWS = sys.platform == 'win32'
+DATA = (pathlib.Path(os.environ.get('LOCALAPPDATA') or pathlib.Path.home() / 'AppData/Local') / 'CWT') if IS_WINDOWS else (pathlib.Path.home() / 'Library/Application Support/Codex Scheduler')
 DB = DATA / 'tasks.sqlite3'
 LABEL = 'local.codex.thread-scheduler'
+WINDOWS_TASK = 'CWT-Scheduler'
 PLIST = pathlib.Path.home() / 'Library/LaunchAgents' / (LABEL + '.plist')
 DEFAULT_CODEX = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'
-CODEX = os.environ.get('CODEX_SCHEDULER_CLI') or (DEFAULT_CODEX if pathlib.Path(DEFAULT_CODEX).exists() else shutil.which('codex'))
+
+def find_codex():
+    override = os.environ.get('CODEX_SCHEDULER_CLI')
+    if override:
+        return override
+    if IS_WINDOWS:
+        base = pathlib.Path(os.environ.get('LOCALAPPDATA') or pathlib.Path.home() / 'AppData/Local') / 'OpenAI/Codex/bin'
+        candidates = list(base.glob('*/codex.exe')) + [base / 'codex.exe']
+        candidates = [p for p in candidates if p.is_file()]
+        candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        if candidates: return str(candidates[0])
+        return shutil.which('codex.exe') or shutil.which('codex.cmd') or shutil.which('codex')
+    return DEFAULT_CODEX if pathlib.Path(DEFAULT_CODEX).exists() else shutil.which('codex')
+
+CODEX = find_codex()
+
+def codex_command(*args):
+    if not CODEX: raise RuntimeError('找不到 Codex CLI。请安装并登录 Codex；Windows 可设置 CODEX_SCHEDULER_CLI 指向 codex.exe。')
+    # Node's npm launcher is a batch file. Explicitly quote the complete command for cmd.exe.
+    if IS_WINDOWS and CODEX.lower().endswith(('.cmd', '.bat')):
+        return [os.environ.get('COMSPEC', 'cmd.exe'), '/d', '/s', '/c', subprocess.list2cmdline([CODEX, *args])]
+    return [CODEX, *args]
+
+def windows_task_xml(python_path, script_path, account, start_time):
+    ns = 'http://schemas.microsoft.com/windows/2004/02/mit/task'
+    ET.register_namespace('', ns)
+    def tag(name): return '{%s}%s' % (ns, name)
+    def add(parent, name, value=None):
+        node = ET.SubElement(parent, tag(name))
+        if value is not None: node.text = value
+        return node
+    task = ET.Element(tag('Task'), {'version': '1.2'})
+    triggers = add(task, 'Triggers'); trig = add(triggers, 'CalendarTrigger')
+    rep = add(trig, 'Repetition'); add(rep, 'Interval', 'PT1M'); add(rep, 'StopAtDurationEnd', 'false')
+    add(trig, 'StartBoundary', start_time); add(trig, 'Enabled', 'true')
+    day = add(trig, 'ScheduleByDay'); add(day, 'DaysInterval', '1')
+    principals = add(task, 'Principals'); principal = ET.SubElement(principals, tag('Principal'), {'id': 'Author'})
+    add(principal, 'UserId', account); add(principal, 'LogonType', 'InteractiveToken'); add(principal, 'RunLevel', 'LeastPrivilege')
+    settings = add(task, 'Settings'); add(settings, 'MultipleInstancesPolicy', 'IgnoreNew')
+    add(settings, 'DisallowStartIfOnBatteries', 'false'); add(settings, 'StopIfGoingOnBatteries', 'false')
+    add(settings, 'AllowHardTerminate', 'false'); add(settings, 'StartWhenAvailable', 'true')
+    add(settings, 'Enabled', 'true'); add(settings, 'Hidden', 'true'); add(settings, 'ExecutionTimeLimit', 'PT3H')
+    actions = ET.SubElement(task, tag('Actions'), {'Context': 'Author'}); action = add(actions, 'Exec')
+    add(action, 'Command', python_path); add(action, 'Arguments', subprocess.list2cmdline([script_path, '--worker']))
+    return ET.tostring(task, encoding='utf-16', xml_declaration=True)
 
 def db():
     DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -15,12 +61,12 @@ def db():
     con.execute('PRAGMA busy_timeout=10000')
     con.execute('CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, thread_id TEXT, title TEXT, cwd TEXT, run_at REAL, prompt TEXT, status TEXT, details TEXT, created_at REAL)')
     con.commit()
-    os.chmod(DB, 0o600)
+    if not IS_WINDOWS: os.chmod(DB, 0o600)
     return con
 
 def threads():
-    if not CODEX: raise RuntimeError('找不到 Codex CLI，请确认已安装 ChatGPT 桌面应用。')
-    p = subprocess.Popen([CODEX, 'app-server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    if not CODEX: raise RuntimeError('找不到 Codex CLI，请确认已安装并登录 Codex。')
+    p = subprocess.Popen(codex_command('app-server'), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding='utf-8', errors='replace')
     def request(i, method, params):
         p.stdin.write(json.dumps({'id':i,'method':method,'params':params})+'\n'); p.stdin.flush()
         while True:
@@ -45,7 +91,27 @@ def threads():
         except subprocess.TimeoutExpired: p.kill()
 
 def install():
-    DATA.mkdir(parents=True,exist_ok=True,mode=0o700); PLIST.parent.mkdir(parents=True,exist_ok=True)
+    DATA.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if IS_WINDOWS:
+        user = os.environ.get('USERNAME')
+        if not user: raise RuntimeError('无法确定当前 Windows 用户。')
+        domain = os.environ.get('USERDOMAIN')
+        account = domain + '\\' + user if domain else user
+        python = pathlib.Path(sys.executable)
+        pythonw = python.with_name('pythonw.exe')
+        if pythonw.exists(): python = pythonw
+        xml = windows_task_xml(str(python), str(pathlib.Path(__file__).resolve()), account, dt.datetime.now().strftime('%Y-%m-%dT%H:%M:%S'))
+        with tempfile.NamedTemporaryFile(suffix='.xml', delete=False) as f:
+            f.write(xml); xml_path = f.name
+        try:
+            result = subprocess.run(['schtasks.exe', '/Create', '/TN', WINDOWS_TASK, '/XML', xml_path, '/F'], capture_output=True, text=True, errors='replace')
+            if result.returncode: raise RuntimeError('Windows 计划任务安装失败：' + (result.stderr or result.stdout))
+            check = subprocess.run(['schtasks.exe', '/Query', '/TN', WINDOWS_TASK], capture_output=True, text=True, errors='replace')
+            if check.returncode: raise RuntimeError('计划任务创建后无法验证：' + (check.stderr or check.stdout))
+        finally:
+            pathlib.Path(xml_path).unlink(missing_ok=True)
+        return
+    PLIST.parent.mkdir(parents=True,exist_ok=True)
     config={'Label':LABEL,'ProgramArguments':[sys.executable, str(pathlib.Path(__file__).resolve()), '--worker'], 'RunAtLoad':True,'StartInterval':60,'StandardOutPath':str(DATA/'worker.log'),'StandardErrorPath':str(DATA/'worker.log')}
     with PLIST.open('wb') as f: plistlib.dump(config,f)
     domain='gui/'+str(os.getuid())
@@ -65,8 +131,8 @@ def worker():
         try:
             if not CODEX: raise RuntimeError('找不到 Codex CLI')
             with log.open('w',encoding='utf-8') as f:
-                os.chmod(log,0o600)
-                proc=subprocess.run([CODEX,'-a','never','exec','-s','workspace-write','resume','--skip-git-repo-check','--json',thread,'-'],input=prompt,text=True,cwd=cwd,stdout=f,stderr=subprocess.STDOUT,timeout=7200)
+                if not IS_WINDOWS: os.chmod(log,0o600)
+                proc=subprocess.run(codex_command('-a','never','exec','-s','workspace-write','resume','--skip-git-repo-check','--json',thread,'-'),input=prompt,text=True,encoding='utf-8',errors='replace',cwd=cwd,stdout=f,stderr=subprocess.STDOUT,timeout=7200)
             state='已完成' if proc.returncode==0 else '失败或未完成'
             detail='Codex 返回码：%s。请查看原对话及日志。'%proc.returncode
             if proc.returncode != 0:
@@ -147,7 +213,9 @@ def gui():
         selected=table.selection()
         if selected:
             path=DATA/(selected[0]+'.log')
-            if path.exists(): subprocess.run(['open','-t',str(path)])
+            if path.exists():
+                if IS_WINDOWS: os.startfile(str(path))
+                else: subprocess.run(['open','-t',str(path)])
             else: messagebox.showinfo('日志','该任务尚无日志。')
     bar=ttk.Frame(main); bar.pack(fill='x'); ttk.Button(bar,text='创建定时任务',command=create).pack(side='left'); ttk.Button(bar,text='取消所选任务',command=cancel).pack(side='left',padx=8); ttk.Button(bar,text='查看日志',command=openlog).pack(side='left'); ttk.Button(bar,text='载入原指令',command=reload_task).pack(side='left',padx=8); ttk.Button(bar,text='刷新状态',command=refresh_tasks).pack(side='right')
     refresh_tasks(); root.after(100,refresh_threads); root.mainloop()

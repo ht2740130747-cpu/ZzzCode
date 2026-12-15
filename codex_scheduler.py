@@ -217,7 +217,7 @@ def gui():
                 if IS_WINDOWS: os.startfile(str(path))
                 else: subprocess.run(['open','-t',str(path)])
             else: messagebox.showinfo('日志','该任务尚无日志。')
-    bar=ttk.Frame(main); bar.pack(fill='x'); ttk.Button(bar,text='创建定时任务',command=create).pack(side='left'); ttk.Button(bar,text='取消所选任务',command=cancel).pack(side='left',padx=8); ttk.Button(bar,text='查看日志',command=openlog).pack(side='left'); ttk.Button(bar,text='载入原指令',command=reload_task).pack(side='left',padx=8); ttk.Button(bar,text='刷新状态',command=refresh_tasks).pack(side='right')
+    bar=ttk.Frame(main); bar.pack(side='bottom',fill='x',pady=(0, 8),before=tasks); ttk.Button(bar,text='创建定时任务',command=create).pack(side='left'); ttk.Button(bar,text='取消所选任务',command=cancel).pack(side='left',padx=8); ttk.Button(bar,text='查看日志',command=openlog).pack(side='left'); ttk.Button(bar,text='载入原指令',command=reload_task).pack(side='left',padx=8); ttk.Button(bar,text='刷新状态',command=refresh_tasks).pack(side='right')
     refresh_tasks(); root.after(100,refresh_threads); root.mainloop()
 
 def mac_gui():
@@ -361,9 +361,9 @@ def mac_gui():
             path=DATA/(selected[0]+'.log')
             if path.exists(): subprocess.run(['open','-t',str(path)])
             else: messagebox.showinfo('日志','该任务尚无日志。')
-    bar=ttk.Frame(main); bar.pack(fill='x'); ttk.Button(bar,text='安排好，睡觉去',command=create,style='Primary.TButton').pack(side='left'); ttk.Button(bar,text='取消所选任务',command=cancel).pack(side='left',padx=8); ttk.Button(bar,text='查看日志',command=openlog).pack(side='left'); ttk.Button(bar,text='载入原指令',command=reload_task).pack(side='left',padx=8); ttk.Button(bar,text='刷新状态',command=refresh_tasks).pack(side='right')
+    bar=ttk.Frame(main); bar.pack(side='bottom',fill='x',pady=(0, 8),before=tasks); ttk.Button(bar,text='安排好，睡觉去',command=create,style='Primary.TButton').pack(side='left'); ttk.Button(bar,text='取消所选任务',command=cancel).pack(side='left',padx=8); ttk.Button(bar,text='查看日志',command=openlog).pack(side='left'); ttk.Button(bar,text='载入原指令',command=reload_task).pack(side='left',padx=8); ttk.Button(bar,text='刷新状态',command=refresh_tasks).pack(side='right')
     footer=ttk.Frame(main)
-    footer.pack(fill='x',pady=(10, 0))
+    footer.pack(side='bottom',fill='x',pady=(0, 2),before=bar)
     ttk.Label(footer,text='开源  ·  github.com/ht2740130747-cpu/ZzzCode  ·  Zoeyt1ng',style='Signature.TLabel').pack(side='right')
     ttk.Label(footer,text='请保持电脑开机、登录、联网并避免休眠。',style='Muted.TLabel').pack(side='left')
     apply_theme()
